@@ -37,7 +37,15 @@ def push_serverchan3(all_logs: list[str]):
 
     desp = _format_serverchan_desp(all_logs)
 
-    api = f"https://sctapi.ftqq.com/{sendkey}.send"
+    # Server酱³ (key 以 sctp 开头): https://<uid>.push.ft07.com/send/<sendkey>.send
+    # Server酱Turbo (key 以 SCT 开头): https://sctapi.ftqq.com/<sendkey>.send
+    # 两者 SendKey 不通用，按前缀自动识别
+    if sendkey.lower().startswith('sctp'):
+        m = re.match(r'sctp(\d+)t', sendkey, re.IGNORECASE)
+        uid = m.group(1) if m else ''
+        api = f"https://{uid}.push.ft07.com/send/{sendkey}.send"
+    else:
+        api = f"https://sctapi.ftqq.com/{sendkey}.send"
     payload = {
         "title": title or "通知",
         "desp": desp or "",
