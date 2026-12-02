@@ -24,6 +24,24 @@ def _format_serverchan_desp(all_logs: list[str]) -> str:
     return '  \n'.join(line.rstrip() for line in lines)
 
 
+def _build_title(all_logs: list[str]) -> str:
+    """把签到结果统计进标题，通知列表页一眼可见（免点开详情）。
+
+    规则：'请勿重复签到'视为成功（当天已完成）；其余 '签到失败' 计为失败。
+    """
+    text = '\n'.join(all_logs or [])
+    day = date.today().strftime('%m-%d')
+    if not text.strip():
+        return f'森空岛签到无结果 {day}'
+    repeat = text.count('请勿重复签到')
+    ok = text.count('签到成功') + repeat
+    fail = text.count('签到失败') - repeat
+    total = ok + fail
+    if fail == 0:
+        return f'森空岛签到成功{ok}/{total} {day}'
+    return f'森空岛签到失败{fail}个({ok}/{total}) {day}'
+
+
 def push_serverchan3(all_logs: list[str]):
     # === Server酱³ 推送（可选，通过环境变量控制） ===
     # 在本地或 GitHub Actions 设置：
@@ -33,7 +51,7 @@ def push_serverchan3(all_logs: list[str]):
     if not sendkey:
         return
 
-    title = f'森空岛自动签到结果 - {date.today().strftime("%Y-%m-%d")}'
+    title = _build_title(all_logs)
 
     desp = _format_serverchan_desp(all_logs)
 
