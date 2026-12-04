@@ -27,14 +27,16 @@ def _format_serverchan_desp(all_logs: list[str]) -> str:
 def _build_title(all_logs: list[str]) -> str:
     """把签到结果统计进标题，通知列表页一眼可见（免点开详情）。
 
-    规则：'请勿重复签到'视为成功（当天已完成）；其余 '签到失败' 计为失败。
+    规则：'请勿重复签到'和'今日已签到，跳过'视为成功（当天已完成）；
+    其余 '签到失败' 计为失败。
     """
     text = '\n'.join(all_logs or [])
     day = date.today().strftime('%m-%d')
     if not text.strip():
         return f'森空岛签到无结果 {day}'
     repeat = text.count('请勿重复签到')
-    ok = text.count('签到成功') + repeat
+    skip = text.count('今日已签到，跳过')
+    ok = text.count('签到成功') + repeat + skip
     fail = text.count('签到失败') - repeat
     total = ok + fail
     if fail == 0:
