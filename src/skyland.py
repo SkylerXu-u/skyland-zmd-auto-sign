@@ -194,6 +194,14 @@ def get_binding_list():
 
 
 def sign_for_arknights(data: dict):
+    # 先查询今日是否已签：日历里没有 available=true 的槽位说明已领完，跳过
+    claimable = query_claimable('arknights')
+    if claimable is False:
+        game_name = data.get('gameName')
+        channel = data.get("channelName")
+        nickname = data.get('nickName') or ''
+        logging.info('明日方舟今日已签到，跳过')
+        return [f'[{game_name}]角色{nickname}({channel})今日已签到，跳过']
     # 返回是否成功，消息
     body = {
         'gameId': data.get('gameId'),
@@ -223,6 +231,12 @@ def sign_for_endfield(data: dict):
     result = []
     for i in roles:
         nickname = i.get('nickname') or ''
+        # 先查询该角色今日是否已签：日历里没有 available=true 的槽位说明已领完，跳过
+        claimable = query_claimable('endfield', role=i)
+        if claimable is False:
+            logging.info('终末地角色今日已签到，跳过')
+            result.append(f'[{game_name}]角色{nickname}({channel})今日已签到，跳过')
+            continue
         resp = do_sign_for_endfield(i)
         j = resp.json()
         if j['code'] != 0:
@@ -242,17 +256,46 @@ def sign_for_endfield(data: dict):
     return result
 
 
-def do_sign_for_endfield(role: dict):
-    url = sign_url_mapping['endfield']
-    headers = get_sign_header(url, 'post', None, http_local.header)
-    headers.update({
+def endfield_role_headers(role: dict):
+    return {
         'Content-Type': 'application/json',
         # FIXME b服不知道是不是这样
         # gameid_roleid_serverid
         'sk-game-role': f'3_{role["roleId"]}_{role["serverId"]}',
         'referer': 'https://game.skland.com/',
         'origin': 'https://game.skland.com/'
-    })
+    }
+
+
+def query_claimable(app_code: str, role: dict = None):
+    """查询签到日历，判断今天是否还有可领的签到奖励。
+
+    返回 True = 今天未签（有 available=true 的槽位）；
+    返回 False = 今天已签（没有可领槽位），调用方可跳过签到；
+    返回 None = 查询失败/结构异常（fail-open，调用方照旧尝试签到，宁可多试不可漏签）。
+    """
+    url = sign_url_mapping[app_code]
+    headers = get_sign_header(url, 'get', None, http_local.header)
+    if app_code == 'endfield' and role is not None:
+        headers.update(endfield_role_headers(role))
+    try:
+        r = requests.get(url, headers=headers, timeout=15).json()
+    except Exception as e:
+        logging.warning(f'查询签到状态失败（将照常尝试签到）：{e!r}')
+        return None
+    if r.get('code') != 0:
+        logging.warning(f'查询签到状态返回异常（将照常尝试签到）：{r.get("message")}')
+        return None
+    cal = (r.get('data') or {}).get('calendar') or []
+    if not cal:
+        return None
+    return any(item.get('available') for item in cal)
+
+
+def do_sign_for_endfield(role: dict):
+    url = sign_url_mapping['endfield']
+    headers = get_sign_header(url, 'post', None, http_local.header)
+    headers.update(endfield_role_headers(role))
     return requests.post(url, headers=headers)
 
 
