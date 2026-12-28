@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Shanghai  # runner 默认 UTC，按北京时区划分日期，延迟跨零点的班次推送日期才正确
     steps:
       - uses: actions/checkout@v5
       - name: Set up Python 3.12
