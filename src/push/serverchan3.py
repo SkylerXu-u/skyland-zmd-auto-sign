@@ -1,10 +1,14 @@
 import logging
 import os
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Tuple
 
 import requests
+
+# 北京时间（UTC+8）：推送标题的日期一律按北京时区计算，
+# 不依赖运行环境的系统时区（GitHub Actions runner 是 UTC，跨零点的延迟班次会挂错日期）
+_BJT = timezone(timedelta(hours=8))
 
 
 def _format_serverchan_desp(all_logs: list[str]) -> str:
@@ -31,7 +35,7 @@ def _build_title(all_logs: list[str]) -> str:
     其余 '签到失败' 计为失败。
     """
     text = '\n'.join(all_logs or [])
-    day = date.today().strftime('%m-%d')
+    day = datetime.now(_BJT).strftime('%m-%d')
     if not text.strip():
         return f'森空岛签到无结果 {day}'
     repeat = text.count('请勿重复签到')
